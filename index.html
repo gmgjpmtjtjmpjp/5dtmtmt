@@ -1,0 +1,360 @@
+# Create a downloadable Windows XP-style homepage as a single HTML file.
+from pathlib import Path
+
+html = r"""<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Windows XP っぽいホーム画面（Web）</title>
+<style>
+  :root{
+    --xp-blue:#3b6ea5;
+    --xp-blue-dark:#245a9a;
+    --xp-green:#4aa54a;
+    --xp-green-dark:#2d7f2d;
+    --xp-task:#e5eef9;
+    --glass: rgba(255,255,255,.25);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%; margin:0; font-family:Segoe UI, Meiryo, Arial, sans-serif; user-select:none; cursor:default;}
+  body{
+    /* Blissっぽい雰囲気のグラデ背景（著作権回避のため自作グラデ）*/
+    background: radial-gradient(1200px 700px at 70% 20%, rgba(255,255,255,.65), transparent 60%),
+                linear-gradient(180deg, #6ecbff 0%, #66b8ff 40%, #6bd56c 41%, #62c463 70%, #4db154 100%);
+    overflow:hidden;
+  }
+  /* デスクトップ */
+  #desktop{position:fixed; inset:0 0 40px 0; padding:16px; display:grid; grid-auto-rows:86px; grid-auto-flow:row; gap:12px; align-content:start; pointer-events:auto;}
+  /* アイコン */
+  .icon{width:86px; text-align:center; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.45); padding:6px; border-radius:6px;}
+  .icon:focus, .icon:hover{background:rgba(255,255,255,.18); outline:2px solid rgba(255,255,255,.2);}
+  .icon svg{width:48px; height:48px; display:block; margin:0 auto 6px;}
+  .icon label{display:block; font-size:12px; line-height:1.2; word-break:keep-all;}
+  /* タスクバー */
+  #taskbar{position:fixed; left:0; right:0; bottom:0; height:40px; display:flex; align-items:center; gap:8px; padding:4px 8px;
+           background:linear-gradient(#e8f2ff,#c7daf8); border-top:1px solid #8aa7d9; box-shadow:0 -2px 6px rgba(0,0,0,.15);}
+  #startBtn{display:flex; align-items:center; gap:6px; height:32px; padding:0 12px; color:#fff; font-weight:700;
+            background:linear-gradient(#67c567,#3aa53a); border:1px solid #2d7f2d; border-radius:6px; box-shadow: inset 0 1px 0 rgba(255,255,255,.5);}
+  #startBtn:active{transform:translateY(1px);}
+  #startBtn .orb{width:18px; height:18px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #fff, #96ff96 40%, #2ea32e 70%); box-shadow:0 0 0 1px #1e7b1e inset;}
+  #taskArea{flex:1; display:flex; gap:6px; align-items:center; overflow-x:auto; padding:0 4px;}
+  .task{height:30px; min-width:140px; padding:0 10px; display:flex; align-items:center; gap:8px; border-radius:6px;
+        border:1px solid #8aa7d9; background:linear-gradient(#fff,#e6eefc); color:#123; white-space:nowrap;}
+  .task.active{background:linear-gradient(#e7f0ff,#cfe0ff); border-color:#4e79c7;}
+  #tray{display:flex; align-items:center; gap:12px; color:#123; font-size:12px; padding:0 6px;}
+  #clock{min-width:60px; text-align:center;}
+  /* スタートメニュー */
+  #startMenu{position:fixed; left:8px; bottom:44px; width:360px; background:#fff; border:1px solid #8aa7d9; border-radius:8px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.3); display:none;}
+  #sm-head{background:linear-gradient(#5b86c5,#3667a7); color:#fff; padding:10px; display:flex; align-items:center; gap:10px;}
+  #sm-head .avatar{width:36px; height:36px; border-radius:6px; background:linear-gradient(#ffe8a3,#e4b54d); box-shadow:inset 0 0 0 2px rgba(0,0,0,.1);}
+  #sm-body{display:flex;}
+  #sm-left{flex:1; background:#f3f6ff; padding:8px;}
+  #sm-right{width:140px; background:#eaf0fb; padding:8px; border-left:1px solid #d2def3;}
+  .sm-item{padding:8px; border-radius:6px; display:flex; align-items:center; gap:8px; cursor:pointer; color:#123;}
+  .sm-item:hover{background:#dbe8ff;}
+  /* ウィンドウ */
+  .win{position:absolute; min-width:320px; min-height:180px; background:#fff; border:1px solid #2f5597; border-radius:8px; overflow:hidden; box-shadow:0 10px 24px rgba(0,0,0,.35);}
+  .titlebar{height:34px; background:linear-gradient(#5a82c3,#2f61a4); color:#fff; display:flex; align-items:center; justify-content:space-between; padding:0 8px 0 10px; cursor:move;}
+  .title{font-weight:700; text-shadow:0 1px 0 rgba(0,0,0,.25);}
+  .buttons{display:flex; gap:6px;}
+  .btn{width:22px; height:22px; border-radius:4px; display:grid; place-items:center; background:rgba(255,255,255,.25); border:1px solid rgba(255,255,255,.4);}
+  .btn:hover{background:rgba(255,255,255,.4);}
+  .close{background:#e66; border-color:#c33; color:#fff;}
+  .content{padding:12px; height:calc(100% - 34px); overflow:auto; background:#fff;}
+  /* モバイル最適化 */
+  @media (max-width:720px){
+    .win{min-width:260px;}
+    #desktop{padding:10px; grid-auto-rows:86px; gap:10px;}
+    #startMenu{width:92vw;}
+  }
+</style>
+</head>
+<body>
+  <!-- デスクトップ -->
+  <div id="desktop" aria-label="Desktop">
+    <a class="icon" data-app="mycomputer" tabindex="0">
+      <svg viewBox="0 0 64 64" fill="none">
+        <rect x="6" y="10" width="52" height="34" rx="4" fill="#cfe1ff" stroke="#7aa1da"/>
+        <rect x="10" y="14" width="44" height="22" rx="2" fill="#e9f2ff"/>
+        <rect x="22" y="46" width="20" height="6" rx="2" fill="#7aa1da"/>
+      </svg>
+      <label>マイ コンピュータ</label>
+    </a>
+    <a class="icon" data-app="docs" tabindex="0">
+      <svg viewBox="0 0 64 64" fill="none">
+        <rect x="14" y="8" width="36" height="48" rx="4" fill="#fff" stroke="#7aa1da"/>
+        <rect x="18" y="20" width="28" height="4" fill="#cbd9f4"/>
+        <rect x="18" y="28" width="24" height="4" fill="#cbd9f4"/>
+        <rect x="18" y="36" width="20" height="4" fill="#cbd9f4"/>
+      </svg>
+      <label>マイ ドキュメント</label>
+    </a>
+    <a class="icon" data-app="ie" tabindex="0">
+      <svg viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="14" fill="#8fd3ff" stroke="#1b74d1" stroke-width="3"/>
+        <path d="M10 24c6-10 22-18 34-10" stroke="#1b74d1" stroke-width="4" fill="none"/>
+        <path d="M18 48c10 8 34 6 40-8" stroke="#1b74d1" stroke-width="4" fill="none"/>
+      </svg>
+      <label>インターネット</label>
+    </a>
+    <a class="icon" data-app="recycle" tabindex="0">
+      <svg viewBox="0 0 64 64" fill="none">
+        <rect x="18" y="12" width="28" height="40" rx="6" fill="#f1fbff" stroke="#7aa1da"/>
+        <path d="M22 20h20M22 26h20M22 32h20" stroke="#7aa1da"/>
+      </svg>
+      <label>ごみ箱</label>
+    </a>
+  </div>
+
+  <!-- スタートメニュー -->
+  <div id="startMenu" role="menu" aria-hidden="true">
+    <div id="sm-head">
+      <div class="avatar"></div>
+      <div>ようこそ！</div>
+    </div>
+    <div id="sm-body">
+      <div id="sm-left">
+        <div class="sm-item" data-open="notepad">📄 メモ帳</div>
+        <div class="sm-item" data-open="paint">🎨 ペイント</div>
+        <div class="sm-item" data-open="about">ℹ️ バージョン情報</div>
+      </div>
+      <div id="sm-right">
+        <div class="sm-item" data-open="docs">📁 マイ ドキュメント</div>
+        <div class="sm-item" id="sm-run">▶ 実行...</div>
+        <div class="sm-item" id="sm-shutdown">⏻ 終了</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- タスクバー -->
+  <div id="taskbar" aria-label="Taskbar">
+    <button id="startBtn" aria-haspopup="menu">
+      <span class="orb"></span> スタート
+    </button>
+    <div id="taskArea" aria-live="polite"></div>
+    <div id="tray">
+      <span id="clock">--:--</span>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const desktop = document.getElementById('desktop');
+  const startBtn = document.getElementById('startBtn');
+  const startMenu = document.getElementById('startMenu');
+  const taskArea = document.getElementById('taskArea');
+  const clock = document.getElementById('clock');
+
+  // Clock
+  const pad = n => ('0'+n).slice(-2);
+  function tickClock(){
+    const d = new Date();
+    clock.textContent = pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+  setInterval(tickClock, 1000); tickClock();
+
+  // Start menu toggle
+  function hideStart(){ startMenu.style.display='none'; startMenu.setAttribute('aria-hidden', 'true'); }
+  function showStart(){ startMenu.style.display='block'; startMenu.setAttribute('aria-hidden', 'false'); }
+  startBtn.addEventListener('click', e => {
+    const visible = startMenu.style.display==='block';
+    if(visible) hideStart(); else showStart();
+  });
+  window.addEventListener('keydown', e=>{
+    if(e.key==='Meta' || e.key==='Escape'){
+      const visible = startMenu.style.display==='block';
+      if(visible) hideStart(); else if(e.key==='Meta') showStart();
+    }
+  });
+  window.addEventListener('click', e=>{
+    if(!startMenu.contains(e.target) && e.target!==startBtn) hideStart();
+  });
+
+  // App registry
+  let zTop = 10;
+  let winCount = 0;
+  const apps = {
+    mycomputer: () => createWindow('マイ コンピュータ', '<p>ドライブとデバイスの一覧（ダミー）。</p>'+driveGrid()),
+    docs: () => createWindow('マイ ドキュメント', '<p>ここにファイルが表示されます（ダミー）。</p>'+listDummy()),
+    ie: () => createWindow('インターネット', '<p>簡易ブラウザ（ダミー）。<br>安全のため外部サイトは読み込みません。</p>'),
+    recycle: () => createWindow('ごみ箱', '<p>空です。</p>'),
+    notepad: () => createNotepad(),
+    paint: () => createPaint(),
+    about: () => createWindow('バージョン情報', '<p>Webで再現した Windows XP 風デスクトップ。</p><p>© あなたのGitHub Pages</p>'),
+  };
+
+  function driveGrid(){
+    return '<div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(120px,1fr));gap:8px;">'
+      +['ローカル ディスク (C:)','データ (D:)','DVD ドライブ (E:)'].map(n=>`<div style="padding:8px;border:1px solid #dbe6fb;border-radius:8px;background:#f6f9ff">${n}</div>`).join('')
+      +'</div>';
+  }
+  function listDummy(){
+    return '<ul style="line-height:1.9;margin:0;padding-left:20px">'
+      +['見積書.doc','旅行計画.xlsx','写真.jpg','メモ.txt'].map(n=>`<li>${n}</li>`).join('')
+      +'</ul>';
+  }
+
+  // Desktop icons -> dblclick to open
+  desktop.addEventListener('dblclick', e=>{
+    const el = e.target.closest('.icon');
+    if(!el) return;
+    const app = el.dataset.app;
+    if(apps[app]) apps[app]();
+  });
+
+  // Window factory
+  function createWindow(title, html=''){
+    const w = document.createElement('div');
+    w.className='win';
+    w.style.left = 60 + (winCount*24)% (window.innerWidth-380) + 'px';
+    w.style.top = 60 + (winCount*20)% (window.innerHeight-260) + 'px';
+    w.style.width = '520px'; w.style.height='340px';
+    w.style.zIndex = ++zTop;
+    winCount++;
+
+    w.innerHTML = `
+      <div class="titlebar">
+        <div class="title">${title}</div>
+        <div class="buttons">
+          <div class="btn min" title="最小化">—</div>
+          <div class="btn max" title="最大化">▢</div>
+          <div class="btn close" title="閉じる">✕</div>
+        </div>
+      </div>
+      <div class="content">${html}</div>
+    `;
+    document.body.appendChild(w);
+
+    // Task button
+    const task = document.createElement('button');
+    task.className='task active';
+    task.textContent = title;
+    taskArea.appendChild(task);
+
+    function activate(){
+      Array.from(document.querySelectorAll('.task')).forEach(t=>t.classList.remove('active'));
+      task.classList.add('active'); w.style.zIndex = ++zTop;
+      w.style.display='block';
+    }
+
+    // Drag move (mouse & touch)
+    dragMove(w.querySelector('.titlebar'), w);
+
+    // Buttons
+    w.querySelector('.close').addEventListener('click',()=>{ w.remove(); task.remove(); });
+    const isMax = {v:false};
+    w.querySelector('.max').addEventListener('click',()=>{
+      if(!isMax.v){
+        w.dataset.prev = [w.style.left,w.style.top,w.style.width,w.style.height].join('|');
+        w.style.left='8px'; w.style.top='8px'; w.style.width=(innerWidth-16)+'px'; w.style.height=(innerHeight-56)+'px';
+        isMax.v=true;
+      }else{
+        const [l,t,wd,ht] = (w.dataset.prev||'').split('|');
+        w.style.left=l; w.style.top=t; w.style.width=wd; w.style.height=ht; isMax.v=false;
+      }
+      activate();
+    });
+    w.querySelector('.min').addEventListener('click',()=>{
+      w.style.display='none';
+      task.classList.remove('active');
+    });
+    task.addEventListener('click',()=>{
+      const hidden = w.style.display==='none';
+      if(hidden){ w.style.display='block'; } else { w.style.display='none'; }
+      if(!hidden) task.classList.remove('active'); else activate();
+    });
+    w.addEventListener('mousedown', activate);
+    return w;
+  }
+
+  // Notepad
+  function createNotepad(){
+    const w = createWindow('メモ帳', '<textarea style="width:100%;height:100%;border:none;outline:none;resize:none;font:14px/1.6 Consolas,monospace;"></textarea>');
+    const area = w.querySelector('textarea');
+    area.value = 'これはWeb版のメモ帳です。\nここに自由にメモを書けます。';
+  }
+
+  // Paint (超簡易)
+  function createPaint(){
+    const w = createWindow('ペイント', '<canvas id="p" style="background:#fff;border:1px solid #cbdaf6;"></canvas><div style="margin-top:6px;display:flex;gap:8px"><button id="clr">クリア</button><input id="sz" type="range" min="1" max="20" value="4"></div>');
+    const p = w.querySelector('#p');
+    const sz = w.querySelector('#sz');
+    const clr = w.querySelector('#clr');
+    function fit(){ p.width = w.querySelector('.content').clientWidth-4; p.height = w.querySelector('.content').clientHeight-50; }
+    new ResizeObserver(fit).observe(w.querySelector('.content')); fit();
+    const c = p.getContext('2d'); c.lineCap='round';
+    let d=false, lx=0, ly=0;
+    function pos(e){ const r=p.getBoundingClientRect(); const x=(e.touches?e.touches[0].clientX:e.clientX)-r.left; const y=(e.touches?e.touches[0].clientY:e.clientY)-r.top; return {x,y}; }
+    p.addEventListener('mousedown',e=>{d=true; const m=pos(e); lx=m.x; ly=m.y;});
+    p.addEventListener('mousemove',e=>{ if(!d)return; const m=pos(e); c.strokeStyle='#000'; c.lineWidth=+sz.value; c.beginPath(); c.moveTo(lx,ly); c.lineTo(m.x,m.y); c.stroke(); lx=m.x; ly=m.y;});
+    window.addEventListener('mouseup',()=>d=false);
+    p.addEventListener('touchstart',e=>{d=true; const m=pos(e); lx=m.x; ly=m.y;},{passive:true});
+    p.addEventListener('touchmove',e=>{ if(!d)return; const m=pos(e); c.strokeStyle='#000'; c.lineWidth=+sz.value; c.beginPath(); c.moveTo(lx,ly); c.lineTo(m.x,m.y); c.stroke(); lx=m.x; ly=m.y;},{passive:true});
+    p.addEventListener('touchend',()=>d=false);
+    clr.addEventListener('click',()=>{ c.clearRect(0,0,p.width,p.height); });
+  }
+
+  // Desktop right-click (背景色スキーム変更)
+  desktop.addEventListener('contextmenu', e=>{
+    e.preventDefault();
+    const w = createWindow('プロパティ', `<p>壁紙スキームを変更：</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button data-bg="sky">空と草原</button>
+        <button data-bg="blue">青グラデ</button>
+        <button data-bg="sunset">夕焼け</button>
+      </div>`);
+    w.querySelectorAll('button[data-bg]').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const k = btn.dataset.bg;
+        if(k==='blue'){
+          document.body.style.background = 'linear-gradient(180deg,#9cc7ff,#4f7fd0)';
+        }else if(k==='sunset'){
+          document.body.style.background = 'linear-gradient(180deg,#ffaf7b,#d76d77,#3a1c71)';
+        }else{
+          document.body.style.background = 'radial-gradient(1200px 700px at 70% 20%, rgba(255,255,255,.65), transparent 60%), linear-gradient(180deg,#6ecbff 0%, #66b8ff 40%, #6bd56c 41%, #62c463 70%, #4db154 100%)';
+        }
+      });
+    });
+  });
+
+  // Drag helper (mouse + touch)
+  function dragMove(handle, winEl){
+    let ax=0, ay=0, dragging=false;
+    const onDown = (x,y)=>{ dragging=true; ax=x - winEl.offsetLeft; ay=y - winEl.offsetTop; winEl.style.zIndex=++zTop; };
+    const onMove = (x,y)=>{ if(!dragging) return; winEl.style.left = Math.max(0, Math.min(window.innerWidth-80, x-ax))+'px';
+                             winEl.style.top  = Math.max(0, Math.min(window.innerHeight-120, y-ay))+'px'; };
+    const onUp = ()=> dragging=false;
+    handle.addEventListener('mousedown',e=>onDown(e.clientX,e.clientY));
+    window.addEventListener('mousemove',e=>onMove(e.clientX,e.clientY));
+    window.addEventListener('mouseup',onUp);
+    handle.addEventListener('touchstart',e=>{ const t=e.touches[0]; onDown(t.clientX,t.clientY); },{passive:true});
+    window.addEventListener('touchmove',e=>{ const t=e.touches?.[0]; if(!t) return; onMove(t.clientX,t.clientY); },{passive:true});
+    window.addEventListener('touchend',onUp);
+  }
+
+  // Start menu items
+  startMenu.addEventListener('click', e=>{
+    const item = e.target.closest('.sm-item');
+    if(!item) return;
+    const id = item.dataset.open;
+    if(id && apps[id]){ apps[id](); hideStart(); }
+    if(item.id==='sm-run'){
+      hideStart();
+      const cmd = prompt('プログラム名を入力（例: notepad, paint）');
+      if(cmd && apps[cmd]) apps[cmd](); else if(cmd) alert('見つかりません: '+cmd);
+    }
+    if(item.id==='sm-shutdown'){
+      if(confirm('終了しますか？')){
+        document.body.innerHTML = '<div style="position:fixed;inset:0;display:grid;place-items:center;background:#000;color:#fff;font:20px/1.6 sans-serif">電源を切っています...</div>';
+      }
+    }
+  });
+})();</script>
+</body>
+</html>
+"""
+out = Path("/mnt/data/windows_xp_home/index.html")
+out.parent.mkdir(parents=True, exist_ok=True)
+out.write_text(html, encoding="utf-8")
+out.as_posix()
